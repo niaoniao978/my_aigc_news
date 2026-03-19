@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>校园潮汐：大学生作息时差观察</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        /* --- 1. 核心：声明自定义字体 (替换为拼音名) --- */
+        @font-face {
+            font-family: 'TitleFont';
+            src: url('chaohua.ttf') format('truetype');
+            font-weight: bold; font-style: normal;
+        }
+        @font-face {
+            font-family: 'BodyFont';
+            src: url('geigouqian.ttf') format('truetype');
+            font-weight: normal; font-style: normal;
+        }
+
+        /* --- 2. 全局与沉浸式重置 --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        ::-webkit-scrollbar { display: none; }
+        body { 
+            background-color: #000; color: #fff; 
+            -ms-overflow-style: none; scrollbar-width: none; overflow: hidden; 
+            font-family: 'BodyFont', 'PingFang SC', sans-serif; 
+        }
+        
+        #app-container { 
+            width: 100%; max-width: 414px; height: 100vh; margin: 0 auto; 
+            overflow-y: scroll; scroll-snap-type: y mandatory; scroll-behavior: smooth;
+            background: #090e1a; position: relative;
+        }
+
+        .screen { 
+            height: 100vh; width: 100%; scroll-snap-align: start; 
+            position: relative; display: flex; flex-direction: column; 
+            justify-content: center; align-items: center; overflow: hidden;
+        }
+
+        .bg-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; z-index: 1; transition: opacity 0.4s; }
+        
+        .content { position: relative; z-index: 10; width: 92%; padding: 20px 15px; background: rgba(15, 20, 35, 0.7); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 10px 40px rgba(0,0,0,0.6); text-align: center; }
+        
+        h2 { font-family: 'TitleFont', sans-serif; font-size: 22px; color: #00f2fe; margin-bottom: 12px; letter-spacing: 1px; font-weight: bold;}
+        p { font-size: 14px; line-height: 1.7; color: rgba(255,255,255,0.8); margin-bottom: 10px; text-align: justify; }
+        .scroll-hint { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); font-size: 13px; color: rgba(255,255,255,0.4); animation: bounce 2s infinite; z-index: 20; text-align: center; letter-spacing: 1px;}
+        @keyframes bounce { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -8px); } }
+        .chart-box { width: 100%; height: 200px; margin: 10px 0; }
+
+        /* =========================================
+           3. 🎬 全方位情绪化文字动效 
+           ========================================= */
+        .animated { opacity: 0; pointer-events: none; }
+        .screen.active .animated { opacity: 1; pointer-events: auto; }
+
+        .anim-focus-in { filter: blur(20px); transform: scale(1.5); transition: filter 1.5s ease-out, transform 1.5s ease-out, opacity 1.5s; }
+        .screen.active .anim-focus-in { filter: blur(0); transform: scale(1); opacity: 1; }
+
+        .typewriter-mask { overflow: hidden; white-space: nowrap; border-right: 2px solid #fff; max-width: 0; margin: 0 auto; display: inline-block; }
+        .screen.active .typewriter-mask { animation: typing-reveal 2.5s steps(40) 1.2s forwards; }
+        @keyframes typing-reveal { from { max-width: 0; } to { max-width: 100vw; border-right-color: transparent; } }
+
+        .reveal-up-container { overflow: hidden; display: block;}
+        .anim-reveal-up { transform: translateY(100%); transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.8s; }
+        .screen.active .anim-reveal-up { transform: translateY(0); opacity: 1; }
+
+        .anim-glitch-flicker { text-shadow: 0 0 10px #fff; animation: glitch 0.3s infinite ease-in-out alternate; }
+        @keyframes glitch { 0% { text-shadow: 0 0 10px #fff; } 50% { text-shadow: -2px 0 2px #4facfe, 2px 0 2px #ff4d6d; opacity: 0.8; } 100% { text-shadow: 0 0 5px #fff; } }
+
+        .anim-dash-in { transform: translateX(100vw) skewX(-15deg); transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.6s; filter: blur(2px);}
+        .screen.active .anim-dash-in { transform: translateX(0) skewX(0); opacity: 1; filter: blur(0); }
+
+        .anim-heavy-drop { transform: translateY(-30px); filter: blur(5px); transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1), opacity 1s, filter 1s; }
+        .screen.active .anim-heavy-drop { transform: translateY(0); opacity: 1; filter: blur(0); }
+
+        .anim-pop-up { transform: scale(0.8) translateY(20px); transition: transform 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.7s; }
+        .screen.active .anim-pop-up { transform: scale(1) translateY(0); opacity: 1; }
+
+        .anim-glow-fade { transform: scale(0.9); transition: transform 1.2s ease-out, opacity 1.2s, text-shadow 1.2s; text-shadow: 0 0 20px rgba(255,255,255,0); }
+        .screen.active .anim-glow-fade { transform: scale(1); opacity: 1; text-shadow: 0 0 10px rgba(255,255,255,0.8); }
+
+        /* --- 4. 各屏背景与 UI 特效 (全部替换为英文名) --- */
+        #s-prologue .bg-layer { background-image: url('bg_night_campus.png'); opacity: 0.9; }
+        #s-night-macro .bg-layer { background-image: url('bg_night_campus.png'); opacity: 0.25; filter: blur(5px); }
+        #s-night-micro .bg-layer { background-image: url('bg_night_dorm.png'); opacity: 0.9; }
+        #s-morning-rush .bg-empty { background-image: url('bg_empty_road.png'); opacity: 1; z-index: 1; }
+        #s-morning-rush .bg-crowded { background-image: url('bg_morning_road.png'); opacity: 0; z-index: 2; }
+        #s-morning-data .bg-layer { background-image: url('bg_morning_road.png'); opacity: 0.25; filter: blur(5px); }
+        #s-morning-data .content { border-color: rgba(255, 107, 107, 0.3); }
+        #s-morning-data h2 { color: #ff6b6b; font-family: 'TitleFont', sans-serif;}
+        #s-epilogue .split-top { position: absolute; top:0; left:0; width: 100%; height: 50%; background: url('bg_night_dorm.png') center/cover; opacity: 0.7; border-bottom: 2px solid #00f2fe;}
+        #s-epilogue .split-bottom { position: absolute; bottom:0; left:0; width: 100%; height: 50%; background: url('bg_morning_road.png') center/cover; opacity: 0.7; }
+
+        .cyber-hotspot { position: absolute; width: 25px; height: 25px; border: 2px solid rgba(255, 255, 255, 0.7); background-color: transparent; border-radius: 50%; cursor: pointer; box-shadow: 0 0 15px rgba(255, 255, 255, 0.3); animation: breathe-white 2s ease-in-out infinite alternate; z-index: 10; }
+        @keyframes breathe-white { 0% { transform: scale(1); box-shadow: 0 0 10px rgba(255, 255, 255, 0.3); opacity: 0.8; } 100% { transform: scale(1.3); box-shadow: 0 0 20px rgba(255, 255, 255, 0.8); opacity: 1; } }
+        .ripple { position: absolute; border: 2px solid #00f2fe; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; animation: ripple-burst 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards; z-index: 100; }
+        @keyframes ripple-burst { 0% { width: 0; height: 0; opacity: 1; border-width: 4px; } 100% { width: 150px; height: 150px; opacity: 0; border-width: 0px; } }
+
+        .glass-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.95); width: 88%; max-width: 360px; background: rgba(15, 20, 35, 0.5); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8); opacity: 0; pointer-events: none; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); z-index: 999; display: flex; flex-direction: column; overflow: hidden; font-family: 'BodyFont', sans-serif;}
+        .glass-modal.active { opacity: 1; transform: translate(-50%, -50%) scale(1); pointer-events: auto; }
+        .modal-header { background: rgba(255, 255, 255, 0.05); padding: 15px 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-family: 'TitleFont', sans-serif; color: #00f2fe; margin: 0; font-size: 17px; font-weight: bold; letter-spacing: 0.5px; }
+        .close-btn-terminator { cursor: pointer; color: rgba(255, 255, 255, 0.6); font-size: 26px; line-height: 1; position: relative; top: -2px; }
+        .modal-body { padding: 20px; }
+        .modal-img { width: 100%; height: 160px; object-fit: cover; border-radius: 8px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.1); }
+        .modal-text { color: rgba(255, 255, 255, 0.9); font-size: 13.5px; line-height: 1.8; text-align: justify; }
+        .modal-footer-detail { height: 1px; background: linear-gradient(90deg, transparent 0%, #00f2fe 50%, transparent 100%); opacity: 0.3; margin: 0 20px; }
+
+        .slider-panel { position: absolute; bottom: 80px; width: 85%; z-index: 10; background: rgba(15, 20, 35, 0.6); padding: 15px 20px; border-radius: 12px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        input[type=range] { width: 100%; margin: 15px 0; accent-color: #ff6b6b; height: 4px; background: rgba(255,255,255,0.2); border-radius: 2px; outline: none; -webkit-appearance: none;}
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: #fff; border-radius: 50%; box-shadow: 0 0 10px rgba(255,107,107,0.8); }
+        .rush-data { display: flex; justify-content: space-between; font-size: 15px; color: #ff6b6b; font-weight: bold; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    
+    <section class="screen" id="s-prologue">
+        <div class="bg-layer"></div>
+        <div class="content animated anim-focus-in" style="background: transparent; border: none; box-shadow: none; margin-bottom: 10vh;">
+            <h1 style="font-family: 'TitleFont', sans-serif; font-size: 38px; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,0.9); margin-bottom: 12px; letter-spacing: 3px;">校园潮汐</h1>
+            <div style="display: flex; justify-content: center; width: 100%;">
+                <div class="typewriter-mask">
+                    <p style="font-family: 'BodyFont', sans-serif; font-size: 16px; text-shadow: 0 2px 8px rgba(0,0,0,0.9); color: rgba(255,255,255,0.95); margin: 0; padding-right: 4px;">大学生作息时差观察</p>
+                </div>
+            </div>
+        </div>
+        <div class="scroll-hint animated fade-in" style="animation-delay: 2.5s;">向下滑动 拨快时间<br>↓</div>
+    </section>
+
+    <section class="screen" id="s-night-macro">
+        <div class="bg-layer"></div>
+        <div class="content">
+            <div class="reveal-up-container"><h2 class="animated anim-reveal-up" style="transition-delay: 0.1s;">睡不着的受访者</h2></div>
+            <div class="reveal-up-container"><p class="animated anim-reveal-up" style="transition-delay: 0.3s;">问卷显示，近72%的受访学生存在熬夜习惯。当我们拆解这些数据时，发现“内卷”并非唯一答案。</p></div>
+            <div id="chart-bedtime" class="chart-box animated anim-pop-up" style="transition-delay: 0.7s;"></div>
+            <div id="chart-reason" class="chart-box animated anim-pop-up" style="transition-delay: 1.1s;"></div>
+        </div>
+        <div class="scroll-hint animated fade-in" style="transition-delay: 1.5s;">继续下滑 潜入深夜楼栋<br>↓</div>
+    </section>
+
+    <section class="screen" id="s-night-micro">
+        <div class="bg-layer"></div>
+        <h2 class="animated anim-glitch-flicker" style="font-family: 'TitleFont', sans-serif; font-size: 24px; position: absolute; top: 10%; left: 0; width: 100%; text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.9); z-index: 10; color: #fff;">点击亮灯的窗户</h2>
+        
+        <div class="cyber-hotspot animated anim-pop-up" style="transition-delay: 0.3s; top: 32%; left: 22%;" onclick="triggerHotspot(event, '跑不通的代码与台灯', 'pic_study.png', '近四成受访者因学习熬夜。凌晨两点，单片机开发板的指示灯还在闪烁。为了准备竞赛或搞定期末的大作业，很多学生只能靠透支睡眠，来填补白天空缺的进度。')"></div>
+        <div class="cyber-hotspot animated anim-pop-up" style="transition-delay: 0.5s; top: 48%; left: 68%;" onclick="triggerHotspot(event, '抢回属于自己的时间', 'pic_game.png', '比起被动熬夜，“报复性熬夜”是更多人的常态。白天被各种课程和校园活动塞满，只有深夜戴上耳机打两把游戏，才觉得今天真正属于自己。')"></div>
+        <div class="cyber-hotspot animated anim-pop-up" style="transition-delay: 0.7s; top: 68%; left: 32%;" onclick="triggerHotspot(event, '身体躺平，大脑清醒', 'pic_insomnia.png', '超40%的同学需要半小时以上才能入睡。宿舍很安静，手机屏幕的光打在脸上，很多人陷入了“越想强迫自己早睡，反而越睡不着”的死循环。')"></div>
+        <div class="cyber-hotspot animated anim-pop-up" style="transition-delay: 0.9s; top: 82%; left: 75%;" onclick="triggerHotspot(event, '阳台上的低声通话', 'pic_call.png', '白天大家各自奔波在不同的教室，深夜的阳台和楼道，成了异地恋或者和老友倾诉的“安全区”。声音压得很低，但聊得很晚。')"></div>
+        
+        <div class="scroll-hint" style="color: rgba(255,255,255,0.4);">警告：即将天亮，请下滑<br>↓</div>
+    </section>
+
+    <section class="screen" id="s-morning-rush">
+        <div class="bg-layer bg-empty"></div>
+        <div class="bg-layer bg-crowded" id="layer-crowded"></div>
+        
+        <div class="animated anim-dash-in" style="position: absolute; top: 12%; width: 100%; text-align: center; z-index: 10;">
+            <h2 style="font-size: 26px; text-shadow: 0 4px 10px rgba(0,0,0,0.9);">早八：系统的强制重启</h2>
+            <p style="text-align: center; color: rgba(255,255,255,0.95); text-shadow: 0 2px 8px rgba(0,0,0,0.9); padding: 0 20px;">07:50，齿轮强制所有人回归统一时刻。<br>昨晚熬得越狠，今晨跑得越快。</p>
+        </div>
+
+        <div class="slider-panel animated anim-pop-up" style="transition-delay: 0.8s;">
+            <div style="text-align: center; color: rgba(255,255,255,0.7); font-size: 13px; margin-bottom: 8px;">拖动时间轴，感受潮汐的推背感</div>
+            <div class="rush-data"><span id="txt-time">07:50</span><span id="txt-status" style="color: #4facfe;">人流稀少</span></div>
+            <input type="range" id="timeSlider" min="0" max="100" value="0" oninput="updateRushScene(this.value)">
+        </div>
+        <div class="scroll-hint" style="color: rgba(255,107,107,0.8);">滑动体验后，下滑查看代价<br>↓</div>
+    </section>
+
+    <section class="screen" id="s-morning-data">
+        <div class="bg-layer"></div>
+        <div class="content">
+            <h2 class="animated anim-heavy-drop" style="transition-delay: 0.1s;">课堂上的“利息”</h2>
+            <p class="animated anim-heavy-drop" style="transition-delay: 0.3s;">当铃声敲响，熬夜的账单才递到课桌上。近8成学生表示直接影响次日状态与效率。</p>
+            
+            <div id="chart-state" class="chart-box animated anim-pop-up" style="transition-delay: 0.7s;"></div>
+            <div id="chart-duration" class="chart-box animated anim-pop-up" style="transition-delay: 1.1s;"></div>
+        </div>
+        <div class="scroll-hint" style="color: rgba(255,107,107,0.8);">划向结语<br>↓</div>
+    </section>
+
+    <section class="screen" id="s-epilogue">
+        <div class="split-top"></div>
+        <div class="split-bottom"></div>
+        <div class="content" style="background: rgba(15, 20, 35, 0.85);">
+            <div class="animated anim-glow-fade">
+                <h2>结语</h2>
+                <p style="margin-bottom: 15px;">凌晨2点还在调代码的坚持，和早上7点50分在校道狂奔的匆忙，构成了最真实的校园图鉴。</p>
+                <p>我们在个体的野心、娱乐的代偿与系统的规则之间，不断借贷时间。</p>
+                <p>今天，你又在哪个时区醒来？</p>
+                
+                <div style="margin-top: 25px; padding: 14px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: #fff; border-radius: 8px; font-size: 14px; cursor: pointer; transition: all 0.3s;" onclick="alert('感谢您的体验！本次互动新闻演示完毕。')">
+                    ↻ 重新体验生存时差
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+
+<div class="glass-modal" id="modal">
+    <div class="modal-header">
+        <h3 class="modal-title" id="modal-title">标题</h3>
+        <span class="close-btn-terminator" onclick="closeModal()">×</span>
+    </div>
+    <div class="modal-body">
+        <img id="modal-img" class="modal-img" src="" alt="插图">
+        <div class="modal-text" id="modal-text">文本描述</div>
+    </div>
+    <div class="modal-footer-detail"></div>
+    <div style="font-size: 10px; color:rgba(255,255,255,0.2); padding: 5px 20px; text-align: center; font-family: monospace;">STATUS: DECODED SEGMENT</div>
+</div>
+
+<script>
+    function triggerHotspot(e, title, imgSrc, desc) {
+        const ripple = document.createElement('div');
+        ripple.classList.add('ripple');
+        const rect = e.target.getBoundingClientRect();
+        ripple.style.left = (rect.left + rect.width / 2) + 'px';
+        ripple.style.top = (rect.top + rect.height / 2 + document.getElementById('app-container').scrollTop) + 'px';
+        document.getElementById('app-container').appendChild(ripple);
+        setTimeout(() => { ripple.remove(); }, 600);
+
+        document.getElementById('modal-title').innerText = title;
+        document.getElementById('modal-img').src = imgSrc;
+        document.getElementById('modal-text').innerText = desc;
+        document.getElementById('modal').classList.add('active');
+    }
+
+    function closeModal() {
+        document.getElementById('modal').classList.remove('active');
+    }
+
+    function updateRushScene(val) {
+        document.getElementById('layer-crowded').style.opacity = val / 100;
+        
+        let minutes = Math.floor((val / 100) * 30);
+        let totalMins = 50 + minutes;
+        let h = totalMins >= 60 ? "08" : "07";
+        let m = totalMins >= 60 ? (totalMins - 60) : totalMins;
+        let mStr = m < 10 ? "0" + m : m;
+        let timeStr = h + ":" + mStr;
+        document.getElementById('txt-time').innerText = timeStr;
+
+        let statusObj = document.getElementById('txt-status');
+        if(val < 25) { statusObj.innerText = "人流稀少"; statusObj.style.color = "#4facfe"; }
+        else if(val < 70) { statusObj.innerText = "流量攀升"; statusObj.style.color = "#f6e58d"; }
+        else { statusObj.innerText = "极限踩点"; statusObj.style.color = "#ff6b6b"; }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                const screen = entry.target;
+                if (entry.isIntersecting) {
+                    screen.classList.add('active');
+                } else {
+                    screen.classList.remove('active');
+                }
+            });
+        }, { threshold: 0.5 });
+        document.querySelectorAll('.screen').forEach(screen => observer.observe(screen));
+    });
+
+    window.onload = function() {
+        var chartBedtime = echarts.init(document.getElementById('chart-bedtime'));
+        chartBedtime.setOption({
+            title: { text: '准备上床时间分布', left: 'center', padding: [5, 0, 15, 0], textStyle: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: 'normal', fontFamily: 'BodyFont' } },
+            tooltip: { trigger: 'item', formatter: '{b}: {c}%' },
+            color: ['#00b4d8', '#48cae4', '#90e0ef', '#caf0f8', '#ff4d6d'],
+            series: [{ type: 'pie', radius: ['35%', '65%'], center: ['50%', '60%'], label: { color: '#fff', fontSize: 11, fontFamily: 'BodyFont', formatter: '{b}\n{d}%' }, data: [ { value: 10.12, name: '22:00及前' }, { value: 49.58, name: '22-23点' }, { value: 25.34, name: '23-00点' }, { value: 9.23, name: '00-01点' }, { value: 5.73, name: '01点以后' } ] }]
+        });
+
+        var chartReason = echarts.init(document.getElementById('chart-reason'));
+        chartReason.setOption({
+            title: { text: '熬夜主因分布 (可多选)', left: 'center', textStyle: { color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: 'normal', fontFamily: 'BodyFont' } },
+            tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+            grid: { left: '3%', right: '12%', bottom: '5%', containLabel: true },
+            xAxis: { type: 'value', show: false },
+            yAxis: { type: 'category', data: ['兼职工作', '社交聊天', '失眠/睡眠差', '娱乐/游戏', '学习/作业'], axisLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontFamily: 'BodyFont' }, axisLine: { show: false }, axisTick: { show: false } },
+            series: [{ type: 'bar', data: [15.64, 20.96, 27.66, 42.78, 49.31], itemStyle: { color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [{offset: 0, color: '#00c6ff'}, {offset: 1, color: '#0072ff'}]), borderRadius: [0, 4, 4, 0] }, label: { show: true, position: 'right', color: '#fff', formatter: '{c}%', fontSize: 11, fontFamily: 'BodyFont' } }]
+        });
+
+        var chartState = echarts.init(document.getElementById('chart-state'));
+        chartState.setOption({
+            title: { text: '熬夜后次日状态', left: 'center', textStyle: { color: 'rgba(255,107,107,0.8)', fontSize: 12, fontWeight: 'normal', fontFamily: 'BodyFont' } },
+            tooltip: { trigger: 'item' },
+            color: ['#00b8a9', '#f8f3d4', '#f6416c', '#ffde7d'],
+            series: [{ type: 'pie', radius: ['30%', '60%'], roseType: 'area', label: { color: 'rgba(255,255,255,0.9)', fontSize: 11, fontFamily: 'BodyFont', formatter: '{b}\n{d}%' }, data: [ { value: 8.93, name: '精神饱满' }, { value: 34.19, name: '有点困倦' }, { value: 43.13, name: '效率下降' }, { value: 13.75, name: '极度疲惫' } ] }]
+        });
+
+        var chartDuration = echarts.init(document.getElementById('chart-duration'));
+        chartDuration.setOption({
+            title: { text: '总体睡眠时长分布', left: 'center', textStyle: { color: 'rgba(255,107,107,0.8)', fontSize: 12, fontWeight: 'normal', fontFamily: 'BodyFont' } },
+            tooltip: { trigger: 'axis' },
+            grid: { left: '3%', right: '4%', bottom: '5%', containLabel: true },
+            xAxis: { type: 'category', data: ['<6h', '6-7h', '7-8h', '8-9h', '>9h'], axisLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontFamily: 'BodyFont' } },
+            yAxis: { type: 'value', show: false },
+            series: [{ type: 'bar', data: [22.16, 31.27, 25.95, 12.89, 7.73], itemStyle: { color: '#ff6b6b', borderRadius: [4, 4, 0, 0] }, label: { show: true, position: 'top', color: '#fff', fontSize: 11, fontFamily: 'BodyFont', formatter: '{c}%' } }]
+        });
+
+        window.addEventListener('resize', function() { chartBedtime.resize(); chartReason.resize(); chartState.resize(); chartDuration.resize(); });
+    };
+</script>
+
+</body>
+</html>
